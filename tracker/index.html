@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Трекер задач — АЗАГ / MBI / Dental</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #ef4444; --red-bg: #fef2f2; --red-border: #fecaca;
+    --yellow: #f59e0b; --yellow-bg: #fffbeb; --yellow-border: #fde68a;
+    --green: #10b981; --green-bg: #f0fdf4; --green-border: #bbf7d0;
+    --blue: #3b82f6; --blue-bg: #eff6ff; --blue-border: #bfdbfe;
+    --gray: #6b7280; --gray-bg: #f9fafb; --gray-border: #e5e7eb;
+    --dark: #111827; --text: #374151; --muted: #9ca3af;
+    --white: #ffffff; --sidebar: #1e293b;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; color: var(--text); min-height: 100vh; }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; background: var(--sidebar); color: #e2e8f0; display: flex; flex-direction: column; flex-shrink: 0; }
+  .main { flex: 1; overflow: auto; }
+
+  /* Sidebar */
+  .sidebar-header { padding: 20px 16px 16px; border-bottom: 1px solid #334155; }
+  .sidebar-logo { font-size: 13px; font-weight: 700; color: #94a3b8; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+  .sidebar-title { font-size: 16px; font-weight: 700; color: #f1f5f9; }
+  .sidebar-nav { padding: 12px 8px; flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; color: #94a3b8; transition: all 0.15s; margin-bottom: 2px; }
+  .nav-item:hover { background: #334155; color: #e2e8f0; }
+  .nav-item.active { background: #3b82f6; color: #ffffff; }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-badge { margin-left: auto; background: var(--red); color: white; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; }
+  .sidebar-footer { padding: 12px 16px; border-top: 1px solid #334155; }
+  .current-user { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+  .user-selector { width: 100%; background: #334155; border: 1px solid #475569; color: #e2e8f0; padding: 6px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+
+  /* Top bar */
+  .topbar { background: white; border-bottom: 1px solid var(--gray-border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  .topbar-title { font-size: 18px; font-weight: 700; color: var(--dark); }
+  .topbar-subtitle { font-size: 13px; color: var(--muted); margin-top: 1px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--blue); color: white; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-secondary { background: var(--gray-bg); color: var(--text); border: 1px solid var(--gray-border); }
+  .btn-secondary:hover { background: #e5e7eb; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-danger { background: var(--red); color: white; }
+  .btn-danger:hover { background: #dc2626; }
+
+  /* Content */
+  .content { padding: 24px; }
+
+  /* Cards */
+  .card { background: white; border-radius: 12px; border: 1px solid var(--gray-border); }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--gray-border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 15px; font-weight: 700; color: var(--dark); }
+  .card-body { padding: 20px; }
+
+  /* Stats grid */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: white; border-radius: 12px; border: 1px solid var(--gray-border); padding: 20px; }
+  .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .stat-value { font-size: 32px; font-weight: 800; line-height: 1; }
+  .stat-desc { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .stat-red .stat-value { color: var(--red); }
+  .stat-yellow .stat-value { color: var(--yellow); }
+  .stat-green .stat-value { color: var(--green); }
+  .stat-blue .stat-value { color: var(--blue); }
+
+  /* Task list */
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-item { background: white; border: 1px solid var(--gray-border); border-radius: 10px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; transition: all 0.15s; border-left: 4px solid transparent; }
+  .task-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .task-item.red { border-left-color: var(--red); background: var(--red-bg); }
+  .task-item.yellow { border-left-color: var(--yellow); background: var(--yellow-bg); }
+  .task-item.green { border-left-color: var(--green); }
+  .task-item.blue { border-left-color: var(--blue); }
+  .task-item.gray { border-left-color: var(--gray); }
+  .task-main { flex: 1; min-width: 0; }
+  .task-title { font-size: 14px; font-weight: 600; color: var(--dark); margin-bottom: 4px; }
+  .task-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .task-actions { display: flex; gap: 6px; align-items: flex-start; flex-shrink: 0; }
+
+  /* Badges */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+  .badge-yellow { background: var(--yellow-bg); color: var(--yellow); border: 1px solid var(--yellow-border); }
+  .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+  .badge-gray { background: var(--gray-bg); color: var(--gray); border: 1px solid var(--gray-border); }
+  .badge-purple { background: #faf5ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal { background: white; border-radius: 16px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--gray-border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: white; z-index: 1; }
+  .modal-title { font-size: 17px; font-weight: 700; color: var(--dark); }
+  .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--muted); padding: 4px; line-height: 1; }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 16px 24px 20px; border-top: 1px solid var(--gray-border); display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* Forms */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group:last-child { margin-bottom: 0; }
+  .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--dark); margin-bottom: 6px; }
+  .form-label .required { color: var(--red); margin-left: 2px; }
+  .form-input, .form-select, .form-textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--gray-border); border-radius: 8px; font-size: 14px; color: var(--dark); background: white; transition: border-color 0.15s; font-family: inherit; }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .form-error { font-size: 12px; color: var(--red); margin-top: 4px; }
+  .form-full { grid-column: 1 / -1; }
+
+  /* Detail panel */
+  .detail-section { margin-bottom: 20px; }
+  .detail-section-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .detail-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+  .detail-label { font-size: 13px; color: var(--muted); width: 130px; flex-shrink: 0; padding-top: 1px; }
+  .detail-value { font-size: 13px; font-weight: 500; color: var(--dark); flex: 1; }
+  .state-machine { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .state-btn { padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 2px solid transparent; transition: all 0.15s; }
+  .state-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Update log */
+  .update-log { }
+  .update-entry { display: flex; gap: 10px; margin-bottom: 14px; }
+  .update-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); margin-top: 5px; flex-shrink: 0; }
+  .update-content { flex: 1; }
+  .update-meta { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .update-text { font-size: 13px; color: var(--dark); }
+
+  /* Rating table */
+  .rating-table { width: 100%; border-collapse: collapse; }
+  .rating-table th { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 12px; border-bottom: 2px solid var(--gray-border); }
+  .rating-table td { padding: 12px; border-bottom: 1px solid var(--gray-border); font-size: 14px; }
+  .rating-table tr:last-child td { border-bottom: none; }
+  .rating-table tr:hover td { background: var(--gray-bg); }
+  .progress-bar { height: 8px; background: var(--gray-border); border-radius: 4px; overflow: hidden; width: 100px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+  .progress-fill { height: 100%; border-radius: 4px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; background: var(--gray-bg); padding: 4px; border-radius: 10px; margin-bottom: 20px; }
+  .tab { padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); border: none; background: none; transition: all 0.15s; }
+  .tab.active { background: white; color: var(--dark); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+  /* Alert */
+  .alert { padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: flex; gap: 10px; align-items: flex-start; }
+  .alert-red { background: var(--red-bg); color: #b91c1c; border: 1px solid var(--red-border); }
+  .alert-yellow { background: var(--yellow-bg); color: #92400e; border: 1px solid var(--yellow-border); }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 48px 24px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-size: 15px; font-weight: 600; color: var(--dark); margin-bottom: 6px; }
+  .empty-desc { font-size: 13px; }
+
+  /* Filters */
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .filter-select { padding: 7px 10px; border: 1px solid var(--gray-border); border-radius: 8px; font-size: 13px; color: var(--dark); background: white; cursor: pointer; }
+  .filter-select:focus { outline: none; border-color: var(--blue); }
+  .search-input { padding: 7px 12px; border: 1px solid var(--gray-border); border-radius: 8px; font-size: 13px; color: var(--dark); background: white; min-width: 200px; }
+  .search-input:focus { outline: none; border-color: var(--blue); }
+
+  /* Section header */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-size: 16px; font-weight: 700; color: var(--dark); }
+  .section-count { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+
+  /* Flash report */
+  .flash-report { background: #1e293b; color: #e2e8f0; padding: 20px; border-radius: 12px; font-family: monospace; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+
+  /* Rank */
+  .rank-1 { color: #f59e0b; font-weight: 800; }
+  .rank-2 { color: #6b7280; font-weight: 700; }
+  .rank-3 { color: #b45309; font-weight: 700; }
+
+  /* Hidden */
+  .hidden { display: none !important; }
+
+  @media (max-width: 768px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    .sidebar { width: 200px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">Холдинг</div>
+      <div class="sidebar-title">Трекер задач</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="showView('ceo')" id="nav-ceo">
+        <span class="nav-icon">👁</span> Дашборд CEO
+        <span class="nav-badge" id="badge-ceo">0</span>
+      </div>
+      <div class="nav-item" onclick="showView('all')" id="nav-all">
+        <span class="nav-icon">📋</span> Все задачи
+      </div>
+      <div class="nav-item" onclick="showView('my')" id="nav-my">
+        <span class="nav-icon">👤</span> Мои задачи
+      </div>
+      <div class="nav-item" onclick="showView('rating')" id="nav-rating">
+        <span class="nav-icon">🏆</span> Рейтинг
+      </div>
+      <div class="nav-item" onclick="showView('flash')" id="nav-flash">
+        <span class="nav-icon">⚡</span> Флэш-отчёт
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="current-user">Просматриваю как:</div>
+      <select class="user-selector" id="currentUserSelect" onchange="switchUser(this.value)">
+        <option value="adlet">Адлет (CEO)</option>
+        <option value="daniyar">Данияр</option>
+        <option value="almaz">Алмаз</option>
+        <option value="ermek">Ермек</option>
+        <option value="aida">Аида</option>
+        <option value="bayan">Баян</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+    <!-- CEO Dashboard -->
+    <div id="view-ceo">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Дашборд CEO — Management by Exception</div>
+          <div class="topbar-subtitle">Только отклонения: красные и жёлтые задачи</div>
+        </div>
+        <button class="btn btn-primary" onclick="openCreateModal()">+ Новая задача</button>
+      </div>
+      <div class="content">
+        <div class="stats-grid" id="ceo-stats"></div>
+
+        <div id="ceo-alert-zone"></div>
+
+        <div class="section-header">
+          <div class="section-title">🔴 Просроченные задачи<span class="section-count" id="count-overdue"></span></div>
+        </div>
+        <div class="task-list" id="list-overdue"></div>
+
+        <div style="margin-top:24px;" class="section-header">
+          <div class="section-title">🟡 Требуют внимания сегодня / завтра<span class="section-count" id="count-urgent"></span></div>
+        </div>
+        <div class="task-list" id="list-urgent"></div>
+
+        <div style="margin-top:24px;">
+          <div class="section-header">
+            <div class="section-title" style="color:var(--muted);">🟢 Зелёные задачи <span id="green-toggle-hint" style="font-size:12px;font-weight:400;">(скрыты)</span></div>
+            <button class="btn btn-secondary btn-sm" onclick="toggleGreen()">Показать/скрыть</button>
+          </div>
+          <div class="task-list hidden" id="list-green"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All tasks -->
+    <div id="view-all" class="hidden">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Все задачи</div>
+          <div class="topbar-subtitle">Полный список по всем подразделениям</div>
+        </div>
+        <button class="btn btn-primary" onclick="openCreateModal()">+ Новая задача</button>
+      </div>
+      <div class="content">
+        <div class="filters">
+          <input type="text" class="search-input" placeholder="🔍 Поиск по названию..." id="search-all" oninput="renderAll()">
+          <select class="filter-select" id="filter-owner" onchange="renderAll()">
+            <option value="">Все ответственные</option>
+            <option value="daniyar">Данияр</option>
+            <option value="almaz">Алмаз</option>
+            <option value="ermek">Ермек</option>
+            <option value="aida">Аида</option>
+            <option value="bayan">Баян</option>
+          </select>
+          <select class="filter-select" id="filter-status" onchange="renderAll()">
+            <option value="">Все статусы</option>
+            <option value="new">Новые</option>
+            <option value="in_progress">В работе</option>
+            <option value="done">Выполнено</option>
+            <option value="overdue">Просрочено</option>
+            <option value="blocked">Заблокировано</option>
+          </select>
+          <select class="filter-select" id="filter-unit" onchange="renderAll()">
+            <option value="">Все подразделения</option>
+            <option value="АЗАГ Астана">АЗАГ Астана</option>
+            <option value="АЗАГ Каскелен">АЗАГ Каскелен</option>
+            <option value="MBI">MBI</option>
+            <option value="Dental">Dental</option>
+            <option value="Холдинг">Холдинг</option>
+          </select>
+          <select class="filter-select" id="filter-priority" onchange="renderAll()">
+            <option value="">Все приоритеты</option>
+            <option value="high">Высокий</option>
+            <option value="medium">Средний</option>
+            <option value="low">Низкий</option>
+          </select>
+        </div>
+        <div class="task-list" id="list-all"></div>
+      </div>
+    </div>
+
+    <!-- My tasks -->
+    <div id="view-my" class="hidden">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title" id="my-tasks-title">Мои задачи</div>
+          <div class="topbar-subtitle">Задачи, назначенные на вас</div>
+        </div>
+        <button class="btn btn-primary" onclick="openCreateModal()">+ Новая задача</button>
+      </div>
+      <div class="content">
+        <div id="my-alert"></div>
+        <div class="tabs" id="my-tabs">
+          <button class="tab active" onclick="setMyTab('active',this)">Активные</button>
+          <button class="tab" onclick="setMyTab('done',this)">Выполнено</button>
+          <button class="tab" onclick="setMyTab('all',this)">Все</button>
+        </div>
+        <div class="task-list" id="list-my"></div>
+      </div>
+    </div>
+
+    <!-- Rating -->
+    <div id="view-rating" class="hidden">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Рейтинг исполнительской дисциплины</div>
+          <div class="topbar-subtitle">Публикуется в последний день месяца</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Июнь 2026</div>
+            <span class="badge badge-blue">Текущий месяц</span>
+          </div>
+          <div class="card-body" style="padding:0;">
+            <table class="rating-table" id="rating-table"></table>
+          </div>
+        </div>
+        <div style="margin-top:20px;" class="card">
+          <div class="card-header"><div class="card-title">Формула расчёта</div></div>
+          <div class="card-body">
+            <div style="background:#f8fafc;border-radius:8px;padding:16px;font-family:monospace;font-size:13px;color:#1e293b;">
+              % выполнения = (задачи выполнены в срок / все задачи за месяц) × 100<br><br>
+              Дополнительно:<br>
+              — % задач с апдейтом за 24ч до дедлайна<br>
+              — Среднее кол-во дней просрочки<br>
+              — Кол-во эскалаций на CEO
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flash report -->
+    <div id="view-flash" class="hidden">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Флэш-отчёт</div>
+          <div class="topbar-subtitle">Пятница 16:00 — обязательный формат отчёта</div>
+        </div>
+        <button class="btn btn-secondary" onclick="copyFlash()">📋 Скопировать</button>
+      </div>
+      <div class="content">
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header"><div class="card-title">Генератор флэш-отчёта</div></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Ответственный</label>
+              <select class="form-select" id="flash-owner" onchange="generateFlash()">
+                <option value="daniyar">Данияр</option>
+                <option value="almaz">Алмаз</option>
+                <option value="ermek">Ермек</option>
+                <option value="aida">Аида</option>
+                <option value="bayan">Баян</option>
+              </select>
+            </div>
+            <div id="flash-output" class="flash-report"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create/Edit Modal -->
+<div class="modal-overlay hidden" id="modal-create" onclick="closeModalIfOverlay(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-create-title">Новая задача</div>
+      <button class="modal-close" onclick="closeCreateModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group form-full">
+          <label class="form-label">Название задачи <span class="required">*</span></label>
+          <input type="text" class="form-input" id="f-title" placeholder="Глагол + результат. Напр.: Закрыть дебиторку по 3 клиентам MBI">
+          <div class="form-hint">Начинайте с глагола. Групповые задачи запрещены — один результат, один ответственный.</div>
+          <div class="form-error hidden" id="err-title">Укажите название задачи</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ответственный <span class="required">*</span></label>
+          <select class="form-select" id="f-owner">
+            <option value="">— выберите —</option>
+            <option value="daniyar">Данияр (АЗАГ Астана)</option>
+            <option value="almaz">Алмаз (АЗАГ Каскелен / MBI)</option>
+            <option value="ermek">Ермек (MBI коммерция)</option>
+            <option value="aida">Аида (Финансы)</option>
+            <option value="bayan">Баян (Маркетинг)</option>
+          </select>
+          <div class="form-error hidden" id="err-owner">Выберите ответственного</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Дедлайн <span class="required">*</span></label>
+          <input type="date" class="form-input" id="f-deadline">
+          <div class="form-hint">Конкретная дата. «До конца недели» не принимается.</div>
+          <div class="form-error hidden" id="err-deadline">Укажите дедлайн</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Приоритет <span class="required">*</span></label>
+          <select class="form-select" id="f-priority">
+            <option value="high">🔴 Высокий</option>
+            <option value="medium" selected>🟡 Средний</option>
+            <option value="low">🟢 Низкий</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Подразделение</label>
+          <select class="form-select" id="f-unit">
+            <option value="">— не указано —</option>
+            <option value="АЗАГ Астана">АЗАГ Астана</option>
+            <option value="АЗАГ Каскелен">АЗАГ Каскелен</option>
+            <option value="MBI">MBI</option>
+            <option value="Dental">Dental</option>
+            <option value="Холдинг">Холдинг</option>
+          </select>
+        </div>
+        <div class="form-group form-full">
+          <label class="form-label">Описание</label>
+          <textarea class="form-textarea" id="f-desc" placeholder="Контекст задачи и ожидаемый результат..."></textarea>
+        </div>
+        <div class="form-group form-full">
+          <label class="form-label">Привязка к KPI</label>
+          <input type="text" class="form-input" id="f-kpi" placeholder="Напр.: ПДС, отгрузка, производство...">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeCreateModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="saveTask()">Создать задачу</button>
+    </div>
+  </div>
+</div>
+
+<!-- Task Detail Modal -->
+<div class="modal-overlay hidden" id="modal-detail" onclick="closeModalIfOverlay(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Задача</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="editTask(currentTaskId)">✏️ Изменить</button>
+        <button class="modal-close" onclick="closeDetailModal()">×</button>
+      </div>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+  </div>
+</div>
+
+<!-- Update Status Modal -->
+<div class="modal-overlay hidden" id="modal-update" onclick="closeModalIfOverlay(event)">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-header">
+      <div class="modal-title">Статус-апдейт</div>
+      <button class="modal-close" onclick="document.getElementById('modal-update').classList.add('hidden')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Новый статус</label>
+        <select class="form-select" id="u-status">
+          <option value="in_progress">▶ В работе</option>
+          <option value="done">✅ Выполнено</option>
+          <option value="blocked">🚫 Заблокировано</option>
+        </select>
+      </div>
+      <div class="form-group" id="u-blocker-group" style="display:none;">
+        <label class="form-label">Причина блокировки <span class="required">*</span></label>
+        <textarea class="form-textarea" id="u-blocker" placeholder="Опишите, что мешает выполнению и что нужно от CEO..."></textarea>
+      </div>
+      <div class="form-group" id="u-new-deadline-group" style="display:none;">
+        <label class="form-label">Новый дедлайн (если задача переносится)</label>
+        <input type="date" class="form-input" id="u-new-deadline">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Комментарий</label>
+        <textarea class="form-textarea" id="u-comment" placeholder="Краткий апдейт по задаче..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="document.getElementById('modal-update').classList.add('hidden')">Отмена</button>
+      <button class="btn btn-primary" onclick="submitUpdate()">Отправить апдейт</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== DATA =====================
+
+const USERS = {
+  adlet:   { name: 'Адлет', role: 'CEO', isCEO: true },
+  daniyar: { name: 'Данияр', role: 'Ген. директор', unit: 'АЗАГ Астана' },
+  almaz:   { name: 'Алмаз', role: 'Опер. директор', unit: 'АЗАГ Каскелен / MBI / Логистика' },
+  ermek:   { name: 'Ермек', role: 'Коммерческий директор', unit: 'MBI — коммерция' },
+  aida:    { name: 'Аида', role: 'Фин. директор', unit: 'Финансы' },
+  bayan:   { name: 'Баян', role: 'Маркетинг', unit: 'Маркетинг' },
+};
+
+const STATUS_LABELS = {
+  new: '🆕 Новая',
+  in_progress: '▶ В работе',
+  done: '✅ Выполнено',
+  overdue: '🔴 Просрочено',
+  blocked: '🚫 Заблокировано',
+};
+
+const STATUS_BADGE = {
+  new: 'badge-gray',
+  in_progress: 'badge-blue',
+  done: 'badge-green',
+  overdue: 'badge-red',
+  blocked: 'badge-red',
+};
+
+const PRIORITY_LABELS = { high: '🔴 Высокий', medium: '🟡 Средний', low: '🟢 Низкий' };
+const PRIORITY_BADGE  = { high: 'badge-red', medium: 'badge-yellow', low: 'badge-green' };
+
+let currentUser = 'adlet';
+let currentTaskId = null;
+let currentView = 'ceo';
+let myTabFilter = 'active';
+let greenVisible = false;
+let editingTaskId = null;
+
+// Demo tasks
+let tasks = [
+  {
+    id: 't1', title: 'Закрыть дебиторку по 3 клиентам MBI', owner: 'ermek',
+    deadline: offsetDate(-3), status: 'overdue', priority: 'high',
+    report: 'missing', unit: 'MBI', description: 'Три клиента с просрочкой более 30 дней. Суммы в таблице.',
+    linked_kpi: 'Дебиторская задолженность', blocker: '',
+    updates: [{ date: offsetDate(-5), user: 'adlet', text: 'Задача создана', type: 'created' }],
+    created: offsetDate(-10),
+  },
+  {
+    id: 't2', title: 'Подготовить план отгрузки на июль', owner: 'almaz',
+    deadline: offsetDate(0), status: 'in_progress', priority: 'high',
+    report: 'pending', unit: 'АЗАГ Каскелен', description: 'Согласовать с логистикой и производством.',
+    linked_kpi: 'Отгрузка', blocker: '',
+    updates: [
+      { date: offsetDate(-7), user: 'adlet', text: 'Задача создана', type: 'created' },
+      { date: offsetDate(-2), user: 'almaz', text: 'Начал работу, собираю данные от производства', type: 'update' },
+    ],
+    created: offsetDate(-7),
+  },
+  {
+    id: 't3', title: 'Сформировать финансовый отчёт за май', owner: 'aida',
+    deadline: offsetDate(1), status: 'in_progress', priority: 'high',
+    report: 'submitted', unit: 'Холдинг', description: 'P&L, баланс, движение денежных средств.',
+    linked_kpi: 'Финансовая отчётность', blocker: '',
+    updates: [
+      { date: offsetDate(-14), user: 'adlet', text: 'Задача создана', type: 'created' },
+      { date: offsetDate(-1), user: 'aida', text: 'Отчёт на 90%, жду данные от Алмаза по логистике', type: 'update' },
+    ],
+    created: offsetDate(-14),
+  },
+  {
+    id: 't4', title: 'Запустить рекламную кампанию Dental июль', owner: 'bayan',
+    deadline: offsetDate(-1), status: 'overdue', priority: 'medium',
+    report: 'missing', unit: 'Dental', description: 'Digital + наружная реклама. Бюджет согласован.',
+    linked_kpi: '', blocker: '',
+    updates: [{ date: offsetDate(-8), user: 'adlet', text: 'Задача создана', type: 'created' }],
+    created: offsetDate(-8),
+  },
+  {
+    id: 't5', title: 'Провести инвентаризацию склада АЗАГ Астана', owner: 'daniyar',
+    deadline: offsetDate(3), status: 'in_progress', priority: 'medium',
+    report: 'pending', unit: 'АЗАГ Астана', description: 'Плановая квартальная инвентаризация.',
+    linked_kpi: 'Производство', blocker: '',
+    updates: [
+      { date: offsetDate(-5), user: 'adlet', text: 'Задача создана', type: 'created' },
+      { date: offsetDate(-1), user: 'daniyar', text: 'Начали, 40% складских позиций проверено', type: 'update' },
+    ],
+    created: offsetDate(-5),
+  },
+  {
+    id: 't6', title: 'Согласовать условия с поставщиком ПП-трубы', owner: 'almaz',
+    deadline: offsetDate(-2), status: 'blocked', priority: 'high',
+    report: 'submitted', unit: 'MBI', description: 'Требуется финансовая гарантия от CEO.',
+    linked_kpi: 'Закупки', blocker: 'Поставщик требует подпись CEO на гарантийном письме. Нужен документ от Адлета.',
+    updates: [
+      { date: offsetDate(-6), user: 'adlet', text: 'Задача создана', type: 'created' },
+      { date: offsetDate(-3), user: 'almaz', text: 'Нужна помощь: поставщик требует гарантийное письмо CEO', type: 'blocked' },
+    ],
+    created: offsetDate(-6),
+  },
+  {
+    id: 't7', title: 'Нанять 2 менеджера по продажам MBI', owner: 'ermek',
+    deadline: offsetDate(7), status: 'in_progress', priority: 'medium',
+    report: 'submitted', unit: 'MBI', description: 'Открыты 2 вакансии, идёт отбор кандидатов.',
+    linked_kpi: '', blocker: '',
+    updates: [
+      { date: offsetDate(-10), user: 'adlet', text: 'Задача создана', type: 'created' },
+      { date: offsetDate(-2), user: 'ermek', text: '5 кандидатов на финальном этапе, выбираю двух', type: 'update' },
+    ],
+    created: offsetDate(-10),
+  },
+  {
+    id: 't8', title: 'Сдать налоговую декларацию НДС за Q2', owner: 'aida',
+    deadline: offsetDate(5), status: 'in_progress', priority: 'high',
+    report: 'pending', unit: 'Холдинг', description: 'Срок подачи — 30 июня. Штрафы за просрочку.',
+    linked_kpi: 'Налоги', blocker: '',
+    updates: [{ date: offsetDate(-3), user: 'adlet', text: 'Задача создана', type: 'created' }],
+    created: offsetDate(-3),
+  },
+  {
+    id: 't9', title: 'Запустить еженедельный трекинг KPI по производству', owner: 'daniyar',
+    deadline: offsetDate(10), status: 'new', priority: 'low',
+    report: 'pending', unit: 'АЗАГ Астана', description: 'Настроить таблицу план/факт по производственным показателям.',
+    linked_kpi: 'Производство', blocker: '',
+    updates: [{ date: offsetDate(-1), user: 'adlet', text: 'Задача создана', type: 'created' }],
+    created: offsetDate(-1),
+  },
+  {
+    id: 't10', title: 'Внедрить систему мотивации для отдела продаж', owner: 'ermek',
+    deadline: offsetDate(-10), status: 'done', priority: 'medium',
+    report: 'submitted', unit: 'MBI', description: 'KPI-план с переменной частью оклада.',
+    linked_kpi: '', blocker: '',
+    updates: [
+      { date: offsetDate(-20), user: 'adlet', text: 'Задача создана', type: 'created' },
+      { date: offsetDate(-11), user: 'ermek', text: 'Выполнено: система запущена, все менеджеры ознакомлены', type: 'done' },
+    ],
+    created: offsetDate(-20),
+  },
+];
+
+// ===================== UTILS =====================
+
+function offsetDate(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function formatDate(s) {
+  if (!s) return '—';
+  const d = new Date(s + 'T00:00:00');
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function daysLeft(deadline) {
+  const now = new Date(today());
+  const dl  = new Date(deadline + 'T00:00:00');
+  return Math.round((dl - now) / 86400000);
+}
+
+function deadlineLabel(task) {
+  if (task.status === 'done') return formatDate(task.deadline);
+  const d = daysLeft(task.deadline);
+  if (d < 0) return `Просрочено на ${-d} дн.`;
+  if (d === 0) return 'Сегодня';
+  if (d === 1) return 'Завтра';
+  return `Через ${d} дн. (${formatDate(task.deadline)})`;
+}
+
+function taskColor(task) {
+  if (task.status === 'overdue' || task.status === 'blocked') return 'red';
+  if (task.status === 'done') return 'green';
+  const d = daysLeft(task.deadline);
+  if (d <= 1) return 'yellow';
+  return 'blue';
+}
+
+function autoUpdateStatuses() {
+  tasks.forEach(t => {
+    if (t.status !== 'done' && t.status !== 'blocked') {
+      if (daysLeft(t.deadline) < 0) t.status = 'overdue';
+    }
+  });
+}
+
+function generateId() {
+  return 't' + Date.now();
+}
+
+// ===================== RENDER HELPERS =====================
+
+function taskItemHTML(task, showOwner = true) {
+  const color = taskColor(task);
+  const dl = deadlineLabel(task);
+  const reportBadge = task.report === 'missing'
+    ? '<span class="badge badge-red">⚠ Нет апдейта</span>'
+    : task.report === 'submitted'
+    ? '<span class="badge badge-green">✓ Апдейт есть</span>'
+    : '';
+  const ownerBadge = showOwner ? `<span class="badge badge-gray">${USERS[task.owner]?.name || task.owner}</span>` : '';
+  const unitBadge = task.unit ? `<span class="badge badge-purple">${task.unit}</span>` : '';
+  return `
+    <div class="task-item ${color}" onclick="openDetailModal('${task.id}')">
+      <div class="task-main">
+        <div class="task-title">${task.title}</div>
+        <div class="task-meta">
+          <span class="badge ${STATUS_BADGE[task.status]}">${STATUS_LABELS[task.status]}</span>
+          <span class="badge ${PRIORITY_BADGE[task.priority]}">${PRIORITY_LABELS[task.priority]}</span>
+          ${ownerBadge}
+          ${unitBadge}
+          <span style="font-size:12px;color:var(--muted);">📅 ${dl}</span>
+          ${reportBadge}
+        </div>
+        ${task.blocker ? `<div style="font-size:12px;color:var(--red);margin-top:6px;">🚫 ${task.blocker}</div>` : ''}
+      </div>
+      <div class="task-actions" onclick="event.stopPropagation()">
+        ${task.status !== 'done' ? `<button class="btn btn-secondary btn-sm" onclick="openUpdateModal('${task.id}')">Апдейт</button>` : ''}
+      </div>
+    </div>`;
+}
+
+// ===================== VIEWS =====================
+
+function showView(name) {
+  ['ceo','all','my','rating','flash'].forEach(v => {
+    document.getElementById('view-' + v).classList.toggle('hidden', v !== name);
+    document.getElementById('nav-' + v).classList.toggle('active', v === name);
+  });
+  currentView = name;
+  autoUpdateStatuses();
+  if (name === 'ceo')    renderCEO();
+  if (name === 'all')    renderAll();
+  if (name === 'my')     renderMy();
+  if (name === 'rating') renderRating();
+  if (name === 'flash')  generateFlash();
+  updateBadge();
+}
+
+function updateBadge() {
+  autoUpdateStatuses();
+  const critical = tasks.filter(t => t.status === 'overdue' || t.status === 'blocked' || (t.status !== 'done' && daysLeft(t.deadline) <= 1)).length;
+  const badge = document.getElementById('badge-ceo');
+  badge.textContent = critical;
+  badge.style.display = critical > 0 ? '' : 'none';
+}
+
+// CEO Dashboard
+function renderCEO() {
+  autoUpdateStatuses();
+  const all = tasks;
+  const overdue  = all.filter(t => t.status === 'overdue' || t.status === 'blocked');
+  const urgent   = all.filter(t => t.status !== 'done' && t.status !== 'overdue' && t.status !== 'blocked' && daysLeft(t.deadline) <= 1);
+  const noUpdate = all.filter(t => t.status !== 'done' && t.report === 'missing' && daysLeft(t.deadline) <= 1);
+  const done     = all.filter(t => t.status === 'done');
+  const green    = all.filter(t => t.status !== 'overdue' && t.status !== 'blocked' && (t.status === 'done' || daysLeft(t.deadline) > 1));
+
+  document.getElementById('ceo-stats').innerHTML = `
+    <div class="stat-card stat-red"><div class="stat-label">Просрочено / Заблокировано</div><div class="stat-value">${overdue.length}</div><div class="stat-desc">Требуют немедленного внимания</div></div>
+    <div class="stat-card stat-yellow"><div class="stat-label">Срок сегодня / завтра</div><div class="stat-value">${urgent.length}</div><div class="stat-desc">Высокий риск просрочки</div></div>
+    <div class="stat-card stat-green"><div class="stat-label">Выполнено</div><div class="stat-value">${done.length}</div><div class="stat-desc">В этом месяце</div></div>
+    <div class="stat-card stat-blue"><div class="stat-label">Всего активных</div><div class="stat-value">${all.filter(t=>t.status!=='done').length}</div><div class="stat-desc">В работе прямо сейчас</div></div>
+  `;
+
+  const alertZone = document.getElementById('ceo-alert-zone');
+  if (noUpdate.length > 0) {
+    alertZone.innerHTML = `<div class="alert alert-yellow">⚠️ <strong>Нет апдейта за 24 часа:</strong> ${noUpdate.map(t=>t.title).join('; ')}</div>`;
+  } else {
+    alertZone.innerHTML = '';
+  }
+
+  document.getElementById('list-overdue').innerHTML = overdue.length
+    ? overdue.map(t => taskItemHTML(t)).join('')
+    : '<div class="empty"><div class="empty-icon">✅</div><div class="empty-title">Нет просроченных задач</div></div>';
+  document.getElementById('count-overdue').textContent = ` (${overdue.length})`;
+
+  document.getElementById('list-urgent').innerHTML = urgent.length
+    ? urgent.map(t => taskItemHTML(t)).join('')
+    : '<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Нет срочных задач</div></div>';
+  document.getElementById('count-urgent').textContent = ` (${urgent.length})`;
+
+  document.getElementById('list-green').innerHTML = green.map(t => taskItemHTML(t)).join('');
+}
+
+function toggleGreen() {
+  greenVisible = !greenVisible;
+  document.getElementById('list-green').classList.toggle('hidden', !greenVisible);
+  document.getElementById('green-toggle-hint').textContent = greenVisible ? '(показаны)' : '(скрыты)';
+}
+
+// All tasks
+function renderAll() {
+  autoUpdateStatuses();
+  const q       = (document.getElementById('search-all')?.value || '').toLowerCase();
+  const owner   = document.getElementById('filter-owner')?.value || '';
+  const status  = document.getElementById('filter-status')?.value || '';
+  const unit    = document.getElementById('filter-unit')?.value || '';
+  const prio    = document.getElementById('filter-priority')?.value || '';
+
+  let filtered = tasks.filter(t => {
+    if (q && !t.title.toLowerCase().includes(q)) return false;
+    if (owner && t.owner !== owner) return false;
+    if (status && t.status !== status) return false;
+    if (unit && t.unit !== unit) return false;
+    if (prio && t.priority !== prio) return false;
+    return true;
+  });
+  filtered.sort((a,b) => {
+    const order = {overdue:0,blocked:1,in_progress:2,new:3,done:4};
+    return (order[a.status]||5) - (order[b.status]||5);
+  });
+  document.getElementById('list-all').innerHTML = filtered.length
+    ? filtered.map(t => taskItemHTML(t)).join('')
+    : '<div class="empty"><div class="empty-icon">🔍</div><div class="empty-title">Нет задач по фильтру</div></div>';
+}
+
+// My tasks
+let myTab = 'active';
+function setMyTab(tab, el) {
+  myTab = tab;
+  document.querySelectorAll('#my-tabs .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderMy();
+}
+
+function renderMy() {
+  autoUpdateStatuses();
+  const user = currentUser;
+  document.getElementById('my-tasks-title').textContent = `Мои задачи — ${USERS[user]?.name || user}`;
+
+  let mine = tasks.filter(t => t.owner === user);
+  if (myTab === 'active') mine = mine.filter(t => t.status !== 'done');
+  if (myTab === 'done') mine = mine.filter(t => t.status === 'done');
+
+  const needUpdate = mine.filter(t => t.status !== 'done' && daysLeft(t.deadline) <= 1 && t.report === 'pending');
+  const alertEl = document.getElementById('my-alert');
+  if (needUpdate.length > 0) {
+    alertEl.innerHTML = `<div class="alert alert-yellow">⏰ Пришлите апдейт по задачам со сроком сегодня/завтра: ${needUpdate.map(t=>'«'+t.title+'»').join(', ')}</div>`;
+  } else {
+    alertEl.innerHTML = '';
+  }
+
+  document.getElementById('list-my').innerHTML = mine.length
+    ? mine.map(t => taskItemHTML(t, false)).join('')
+    : '<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Задач нет</div><div class="empty-desc">Все задачи выполнены!</div></div>';
+}
+
+// Rating
+function renderRating() {
+  autoUpdateStatuses();
+  const managers = ['daniyar','almaz','ermek','aida','bayan'];
+  const rows = managers.map(m => {
+    const mine = tasks.filter(t => t.owner === m);
+    const total = mine.length;
+    if (total === 0) return { m, total: 0, done: 0, pct: 0, overdue: 0, noUpdate: 0, escalations: 0 };
+    const done = mine.filter(t => t.status === 'done').length;
+    const overdue = mine.filter(t => t.status === 'overdue').length;
+    const noUpdate = mine.filter(t => t.status !== 'done' && t.report === 'missing').length;
+    const escalations = mine.filter(t => t.status === 'blocked').length;
+    const pct = total > 0 ? Math.round(done / total * 100) : 0;
+    return { m, total, done, pct, overdue, noUpdate, escalations };
+  }).sort((a,b) => b.pct - a.pct);
+
+  const html = `
+    <thead>
+      <tr>
+        <th>#</th><th>Менеджер</th><th>Выполнено</th><th>% в срок</th><th>Просрочено</th><th>Нет апдейта</th><th>Эскалаций</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows.map((r, i) => {
+        const pctColor = r.pct >= 90 ? '#10b981' : r.pct >= 75 ? '#f59e0b' : '#ef4444';
+        const rankClass = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+        return `<tr>
+          <td class="${rankClass}">${i+1}</td>
+          <td><strong>${USERS[r.m]?.name}</strong><br><span style="font-size:11px;color:var(--muted);">${USERS[r.m]?.unit||''}</span></td>
+          <td>${r.done} / ${r.total}</td>
+          <td>
+            <div class="progress-bar"><div class="progress-fill" style="width:${r.pct}%;background:${pctColor};"></div></div>
+            <strong style="color:${pctColor};">${r.pct}%</strong>
+          </td>
+          <td><span style="color:${r.overdue>0?'var(--red)':'var(--green)'};font-weight:700;">${r.overdue}</span></td>
+          <td><span style="color:${r.noUpdate>0?'var(--yellow)':'var(--green)'};font-weight:700;">${r.noUpdate}</span></td>
+          <td><span style="color:${r.escalations>0?'var(--red)':'var(--green)'};font-weight:700;">${r.escalations}</span></td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  `;
+  document.getElementById('rating-table').innerHTML = html;
+}
+
+// Flash report
+function generateFlash() {
+  const owner = document.getElementById('flash-owner')?.value;
+  if (!owner) return;
+  autoUpdateStatuses();
+  const mine = tasks.filter(t => t.owner === owner);
+  const done = mine.filter(t => t.status === 'done');
+  const inRisk = mine.filter(t => (t.status === 'overdue' || (t.status === 'in_progress' && daysLeft(t.deadline) <= 3)) && t.status !== 'done');
+  const blocked = mine.filter(t => t.status === 'blocked');
+
+  const d = new Date().toLocaleDateString('ru-RU', {day:'numeric',month:'long',year:'numeric'});
+  let text = `Флэш-отчёт ${USERS[owner]?.name} / ${d}\n\n`;
+  text += `СДЕЛАНО:\n`;
+  if (done.length) done.forEach(t => { text += `— ${t.title}\n`; });
+  else text += `— нет выполненных задач за период\n`;
+  text += `\nВ РИСКЕ:\n`;
+  if (inRisk.length) inRisk.forEach(t => { text += `— ${t.title} — срок: ${formatDate(t.deadline)} — статус: ${STATUS_LABELS[t.status]}\n`; });
+  else text += `— нет задач в риске\n`;
+  text += `\nНУЖНА ПОМОЩЬ:\n`;
+  if (blocked.length) blocked.forEach(t => { text += `— ${t.title} — нужно от Адлета: ${t.blocker || 'уточнить'}\n`; });
+  else text += `— помощь не требуется\n`;
+
+  document.getElementById('flash-output').textContent = text;
+}
+
+function copyFlash() {
+  const text = document.getElementById('flash-output')?.textContent;
+  if (text) {
+    navigator.clipboard.writeText(text).then(() => alert('Скопировано!'));
+  }
+}
+
+// ===================== MODALS =====================
+
+function openCreateModal(prefill) {
+  editingTaskId = null;
+  document.getElementById('modal-create-title').textContent = 'Новая задача';
+  document.getElementById('f-title').value = prefill?.title || '';
+  document.getElementById('f-owner').value = prefill?.owner || (currentUser !== 'adlet' ? currentUser : '');
+  document.getElementById('f-deadline').value = prefill?.deadline || '';
+  document.getElementById('f-priority').value = prefill?.priority || 'medium';
+  document.getElementById('f-unit').value = prefill?.unit || '';
+  document.getElementById('f-desc').value = prefill?.description || '';
+  document.getElementById('f-kpi').value = prefill?.linked_kpi || '';
+  ['title','owner','deadline'].forEach(f => document.getElementById('err-'+f).classList.add('hidden'));
+  document.getElementById('modal-create').classList.remove('hidden');
+  document.getElementById('f-title').focus();
+}
+
+function editTask(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  editingTaskId = id;
+  closeDetailModal();
+  document.getElementById('modal-create-title').textContent = 'Редактировать задачу';
+  document.getElementById('f-title').value = t.title;
+  document.getElementById('f-owner').value = t.owner;
+  document.getElementById('f-deadline').value = t.deadline;
+  document.getElementById('f-priority').value = t.priority;
+  document.getElementById('f-unit').value = t.unit || '';
+  document.getElementById('f-desc').value = t.description || '';
+  document.getElementById('f-kpi').value = t.linked_kpi || '';
+  ['title','owner','deadline'].forEach(f => document.getElementById('err-'+f).classList.add('hidden'));
+  document.getElementById('modal-create').classList.remove('hidden');
+}
+
+function closeCreateModal() {
+  document.getElementById('modal-create').classList.add('hidden');
+  editingTaskId = null;
+}
+
+function saveTask() {
+  const title    = document.getElementById('f-title').value.trim();
+  const owner    = document.getElementById('f-owner').value;
+  const deadline = document.getElementById('f-deadline').value;
+  let valid = true;
+  if (!title)    { document.getElementById('err-title').classList.remove('hidden'); valid = false; } else document.getElementById('err-title').classList.add('hidden');
+  if (!owner)    { document.getElementById('err-owner').classList.remove('hidden'); valid = false; } else document.getElementById('err-owner').classList.add('hidden');
+  if (!deadline) { document.getElementById('err-deadline').classList.remove('hidden'); valid = false; } else document.getElementById('err-deadline').classList.add('hidden');
+  if (!valid) return;
+
+  if (editingTaskId) {
+    const t = tasks.find(x => x.id === editingTaskId);
+    if (t) {
+      t.title       = title;
+      t.owner       = owner;
+      t.deadline    = deadline;
+      t.priority    = document.getElementById('f-priority').value;
+      t.unit        = document.getElementById('f-unit').value;
+      t.description = document.getElementById('f-desc').value.trim();
+      t.linked_kpi  = document.getElementById('f-kpi').value.trim();
+      t.updates.push({ date: today(), user: currentUser, text: 'Задача обновлена', type: 'update' });
+    }
+  } else {
+    const newTask = {
+      id: generateId(), title, owner, deadline,
+      status: 'new', priority: document.getElementById('f-priority').value,
+      report: 'pending', unit: document.getElementById('f-unit').value,
+      description: document.getElementById('f-desc').value.trim(),
+      linked_kpi: document.getElementById('f-kpi').value.trim(),
+      blocker: '', created: today(),
+      updates: [{ date: today(), user: currentUser, text: 'Задача создана', type: 'created' }],
+    };
+    tasks.unshift(newTask);
+  }
+  autoUpdateStatuses();
+  closeCreateModal();
+  showView(currentView);
+}
+
+function openDetailModal(id) {
+  currentTaskId = id;
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  autoUpdateStatuses();
+  const color = taskColor(t);
+
+  const canUpdate = t.status !== 'done';
+  const isOwner = currentUser === t.owner;
+  const isCEO = currentUser === 'adlet';
+
+  document.getElementById('detail-body').innerHTML = `
+    <div class="detail-section">
+      <div style="margin-bottom:16px;">
+        <div style="font-size:17px;font-weight:700;color:var(--dark);margin-bottom:8px;">${t.title}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <span class="badge ${STATUS_BADGE[t.status]}">${STATUS_LABELS[t.status]}</span>
+          <span class="badge ${PRIORITY_BADGE[t.priority]}">${PRIORITY_LABELS[t.priority]}</span>
+          ${t.unit ? `<span class="badge badge-purple">${t.unit}</span>` : ''}
+        </div>
+      </div>
+      <div class="detail-row"><div class="detail-label">Ответственный</div><div class="detail-value"><strong>${USERS[t.owner]?.name}</strong> — ${USERS[t.owner]?.role}</div></div>
+      <div class="detail-row"><div class="detail-label">Дедлайн</div><div class="detail-value">${formatDate(t.deadline)} <span style="color:${color==='red'?'var(--red)':color==='yellow'?'var(--yellow)':'var(--muted)'};">(${deadlineLabel(t)})</span></div></div>
+      <div class="detail-row"><div class="detail-label">Апдейт</div><div class="detail-value"><span class="badge ${t.report==='missing'?'badge-red':t.report==='submitted'?'badge-green':'badge-yellow'}">${t.report==='missing'?'⚠ Нет апдейта':t.report==='submitted'?'✓ Апдейт есть':'⏳ Ожидается'}</span></div></div>
+      ${t.description ? `<div class="detail-row"><div class="detail-label">Описание</div><div class="detail-value">${t.description}</div></div>` : ''}
+      ${t.linked_kpi ? `<div class="detail-row"><div class="detail-label">KPI</div><div class="detail-value">${t.linked_kpi}</div></div>` : ''}
+      ${t.blocker ? `<div style="background:var(--red-bg);border:1px solid var(--red-border);border-radius:8px;padding:12px;margin-top:12px;font-size:13px;color:#b91c1c;"><strong>🚫 Блокер:</strong> ${t.blocker}</div>` : ''}
+    </div>
+
+    ${canUpdate && (isOwner || isCEO) ? `
+    <div class="detail-section">
+      <div class="detail-section-title">Изменить статус</div>
+      <div class="state-machine">
+        ${t.status !== 'in_progress' && t.status !== 'done' ? `<button class="state-btn" style="background:var(--blue-bg);color:var(--blue);border-color:var(--blue);" onclick="quickStatus('${t.id}','in_progress')">▶ В работе</button>` : ''}
+        ${t.status !== 'done' ? `<button class="state-btn" style="background:var(--green-bg);color:var(--green);border-color:var(--green);" onclick="quickStatus('${t.id}','done')">✅ Выполнено</button>` : ''}
+        ${t.status !== 'blocked' && t.status !== 'done' ? `<button class="state-btn" style="background:var(--red-bg);color:var(--red);border-color:var(--red);" onclick="openUpdateModal('${t.id}')">🚫 Заблокировано</button>` : ''}
+        ${(t.status === 'overdue' || t.status === 'blocked') && isCEO ? `<button class="state-btn" style="background:var(--blue-bg);color:var(--blue);border-color:var(--blue);" onclick="quickStatus('${t.id}','in_progress')">🔓 Разблокировать</button>` : ''}
+      </div>
+    </div>` : ''}
+
+    <div class="detail-section">
+      <div class="detail-section-title">История апдейтов</div>
+      <div class="update-log">
+        ${t.updates.slice().reverse().map(u => `
+          <div class="update-entry">
+            <div class="update-dot" style="background:${u.type==='done'?'var(--green)':u.type==='blocked'?'var(--red)':u.type==='created'?'var(--gray)':'var(--blue)'};"></div>
+            <div class="update-content">
+              <div class="update-meta">${formatDate(u.date)} · ${USERS[u.user]?.name || u.user}</div>
+              <div class="update-text">${u.text}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+  `;
+  document.getElementById('modal-detail').classList.remove('hidden');
+}
+
+function closeDetailModal() {
+  document.getElementById('modal-detail').classList.add('hidden');
+}
+
+function quickStatus(id, status) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  t.status = status;
+  t.report = status === 'done' ? 'submitted' : t.report;
+  if (status === 'done') {
+    t.updates.push({ date: today(), user: currentUser, text: 'Статус изменён: Выполнено', type: 'done' });
+  } else {
+    t.updates.push({ date: today(), user: currentUser, text: `Статус изменён: ${STATUS_LABELS[status]}`, type: 'update' });
+  }
+  autoUpdateStatuses();
+  openDetailModal(id);
+  showView(currentView);
+}
+
+function openUpdateModal(id) {
+  currentTaskId = id;
+  document.getElementById('u-status').value = 'in_progress';
+  document.getElementById('u-comment').value = '';
+  document.getElementById('u-blocker').value = '';
+  document.getElementById('u-new-deadline').value = '';
+  document.getElementById('u-blocker-group').style.display = 'none';
+  document.getElementById('u-new-deadline-group').style.display = 'none';
+  document.getElementById('u-status').onchange = function() {
+    document.getElementById('u-blocker-group').style.display = this.value === 'blocked' ? '' : 'none';
+    document.getElementById('u-new-deadline-group').style.display = (this.value === 'in_progress') ? '' : 'none';
+  };
+  document.getElementById('modal-update').classList.remove('hidden');
+}
+
+function submitUpdate() {
+  const t = tasks.find(x => x.id === currentTaskId);
+  if (!t) return;
+  const status  = document.getElementById('u-status').value;
+  const comment = document.getElementById('u-comment').value.trim();
+  const blocker = document.getElementById('u-blocker').value.trim();
+  const newDL   = document.getElementById('u-new-deadline').value;
+
+  if (status === 'blocked' && !blocker) {
+    alert('Укажите причину блокировки');
+    return;
+  }
+
+  t.status = status;
+  t.report = 'submitted';
+  if (blocker) t.blocker = blocker;
+  if (newDL) t.deadline = newDL;
+
+  const text = comment || (status === 'done' ? 'Выполнено' : status === 'blocked' ? `Заблокировано: ${blocker}` : 'Статус обновлён');
+  t.updates.push({ date: today(), user: currentUser, text, type: status });
+
+  document.getElementById('modal-update').classList.add('hidden');
+  autoUpdateStatuses();
+  showView(currentView);
+}
+
+function closeModalIfOverlay(e) {
+  if (e.target === e.currentTarget) {
+    e.currentTarget.classList.add('hidden');
+  }
+}
+
+// ===================== USER SWITCH =====================
+
+function switchUser(user) {
+  currentUser = user;
+  showView(currentView);
+  if (currentView === 'my') renderMy();
+}
+
+// ===================== INIT =====================
+
+autoUpdateStatuses();
+renderCEO();
+updateBadge();
+</script>
+</body>
+</html>
